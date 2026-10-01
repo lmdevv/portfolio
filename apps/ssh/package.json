@@ -1,26 +1,18 @@
 {
   "name": "@portfolio/ssh",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "content": "bun scripts/generate-content.ts",
-    "dev": "bun scripts/generate-content.ts && bun src/main.tsx",
-    "dev:drafts": "bun scripts/generate-content.ts --drafts && bun src/main.tsx",
-    "build": "bun scripts/generate-content.ts && bun scripts/build.ts",
-    "build:all": "bun scripts/generate-content.ts && bun scripts/build.ts --target all",
-    "typecheck": "bun scripts/generate-content.ts && tsc -p ."
+    "content": "pnpm --filter @portfolio/content build",
+    "dev": "node ../../scripts/dev-rust.mjs portfolio",
+    "dev:drafts": "node ../../scripts/dev-rust.mjs portfolio --drafts",
+    "build": "node ../../scripts/build-rust.mjs portfolio",
+    "build:all": "node ../../scripts/build-rust.mjs portfolio --target all",
+    "typecheck": "cargo check --package portfolio --all-targets --locked",
+    "test": "cargo test --package portfolio --locked"
   },
   "dependencies": {
-    "@opentui/core": "^0.5.12",
-    "@opentui/react": "^0.5.12",
-    "@portfolio/content": "workspace:*",
-    "marked": "^17.0.1",
-    "react": "catalog:"
-  },
-  "devDependencies": {
-    "@types/bun": "~1.3.13",
-    "@types/react": "catalog:",
-    "typescript": "catalog:"
+    "@portfolio/content": "workspace:*"
   }
 }

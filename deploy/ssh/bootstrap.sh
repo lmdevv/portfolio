@@ -4,7 +4,7 @@ set -euo pipefail
 # Debian 12/13 startup script. No application builds run on this small VM.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y python3-asyncssh openssh-server ca-certificates
+apt-get install -y openssh-server ca-certificates
 id portfolio >/dev/null 2>&1 || useradd --system --home-dir /var/lib/portfolio --shell /usr/sbin/nologin portfolio
 install -d -o portfolio -g portfolio -m 0700 /var/lib/portfolio
 install -d -m 0755 /opt/portfolio/releases

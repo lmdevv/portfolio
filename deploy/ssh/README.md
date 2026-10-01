@@ -1,39 +1,42 @@
 # SSH deployment
 
-The website deploys through Cloudflare Pages' GitHub integration on every push to `master`.
-The GitHub Actions workflow checks both clients, builds the portable Linux x64 TUI, and deploys
-it to Compute Engine through IAP. GitHub authenticates using OIDC; no service account key is stored.
+Cloudflare Pages' GitHub integration deploys the website on pushes to `master`, using the
+existing `pnpm build` command and `apps/web/dist` output. GitHub Actions checks the pnpm/Cargo
+workspace, builds the Rust CLI and Rust SSH gateway through Turborepo and Nix, tests both,
+and deploys their portable Linux x64 release to Compute Engine through IAP. GitHub uses
+OIDC; no service account key or new repository secret is required.
 
-The public service listens on IPv6 port 22 and accepts any SSH username without a password or
-individual SSH key, so visitors can use their client's default username. Every terminal session
-launches the portfolio binary under the same unprivileged service user. Commands are passed as
-route text, never executed by a shell. File transfers, forwarding, and nonterminal sessions are
-rejected. Real administrative SSH listens on private IPv4 and is reachable through IAP.
+The public gateway binds IPv6 port 22 and accepts any SSH username without a password or
+individual SSH key. Every PTY launches the portfolio under systemd's fixed, unprivileged
+`portfolio` user. Commands are literal route arguments, never shell commands. File transfer,
+forwarding, environment changes and nonterminal sessions are rejected. Administrative SSH
+remains on private IPv4 through IAP.
 
 ```sh
 ssh ssh.luismario.me
 ssh -t ssh.luismario.me /blog
 ```
 
-Visitors need IPv6 connectivity. The service defaults to four simultaneous sessions, ten minutes
-per session, and animations off. Its systemd memory limit is 750 MiB. These limits help contain
-resource usage; they do not guarantee that GCP's monthly outbound allowance cannot be exceeded.
+Visitors need IPv6 connectivity. Four simultaneous TUI sessions, ten minutes per session,
+animations off at startup, and systemd's 750 MiB memory limit are preserved. The native gateway
+also limits accepted connections to 32 and requires sessions to start within 15 seconds.
+Resource limits do not guarantee GCP's outbound allowance cannot be exceeded.
 
 ## Provisioning
 
-Create a dedicated GCP project linked to an active billing account, then run from an authenticated
-Cloud Shell or local gcloud installation:
+Create a dedicated GCP project linked to billing, then use an authenticated gcloud installation:
 
 ```sh
 GCP_PROJECT_ID=your-project bash deploy/ssh/provision-gcp.sh
 ```
 
-The script creates an `e2-micro` in `us-east1-b`, a 20 GB standard persistent disk, a dedicated VPC,
-static external IPv6, and firewall rules for public IPv6 SSH and private IAP administration.
-It grants CI deployment access to the dedicated project and restricts GitHub federation to this
-repository's numeric IDs and the `master` branch. The VM has no service account or external IPv4.
+The script creates the existing infrastructure: an `e2-micro` in `us-east1-b`, a 20 GB standard
+disk, dedicated VPC, external IPv6 and firewall rules for public IPv6 SSH and private IAP access.
+It limits GitHub federation to this repository's numeric IDs and `master`. The VM has no service
+account or external IPv4. Bootstrap creates the unprivileged account and persistent host key;
+no application compilation or Python environment is needed on the VM.
 
-Set these GitHub repository variables from the script's output:
+Keep these existing GitHub repository variables:
 
 - `GCP_PROJECT_ID`
 - `GCP_VM_NAME`
@@ -41,15 +44,27 @@ Set these GitHub repository variables from the script's output:
 - `GCP_DEPLOY_SERVICE_ACCOUNT`
 - `GCP_WORKLOAD_IDENTITY_PROVIDER`
 
-Create a DNS-only Cloudflare `AAAA` record for `ssh.luismario.me` using `SSH_IPV6`. Keep the website's
-Cloudflare Pages DNS records and build configuration.
+Keep the DNS-only Cloudflare `AAAA` record for `ssh.luismario.me`, website records and Pages
+build configuration. This migration requires no GCP, DNS, GitHub secret, or Cloudflare change.
 
 ## Releases and rollback
 
-Each release lives in `/opt/portfolio/releases/<commit>`. Deployment changes the `current` symlink,
-restarts the public service, and opens a local SSH session to check that the TUI renders and exits.
-A failed check restores the previous release. Deployments disconnect existing visitor sessions;
-visitors can reconnect immediately. Old releases are pruned while retaining rollback candidates.
+The archive contains `portfolio`, `portfolio-ssh-server`, the systemd unit, and the font license.
+Linux binaries are statically linked with musl, so they do not reference a developer's Nix store
+or require Node.js, Bun, Python, Rust or Cargo on the host. CI runs the release in a fresh,
+non-root Debian container with no network access outside loopback.
+
+Each release is installed under `/opt/portfolio/releases/<commit>`. The installer validates
+archive entries and executables, changes the `current` symlink atomically, installs the service
+unit, restarts the gateway, and checks a local SSH exchange including a rendered terminal frame
+and clean exit. The check pins `/var/lib/portfolio/ssh_host_ed25519_key`, preserving visitors'
+existing SSH host-key trust.
+
+A failed restart or health check restores the previous symlink and its service unit. Retained
+pre-migration Python releases can still roll back on existing hosts; the new service does not
+use that Python installation. Existing system packages are not removed during this migration.
+Deployments disconnect visitor sessions; visitors can reconnect. The three newest releases and
+current/previous rollback candidates are retained.
 
 To restore a retained release through administrative SSH:
 
@@ -59,11 +74,24 @@ sudo ln -sfn /opt/portfolio/releases/COMMIT /opt/portfolio/current
 sudo cp /opt/portfolio/current/portfolio-ssh.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl restart portfolio-ssh
-sudo python3 /opt/portfolio/current/smoke_test.py
+sudo /opt/portfolio/current/portfolio-ssh-server --check
 ```
 
-Run service tests inside the repository's Nix devshell:
+For a pre-migration release, use its `sudo python3 /opt/portfolio/current/smoke_test.py` probe.
+
+## Local verification
 
 ```sh
+nix develop -c pnpm check
+nix develop -c pnpm test
+nix develop -c pnpm build
+nix develop -c pnpm build:ssh
 nix develop -c python3 deploy/ssh/test_server.py
+bash deploy/ssh/test-install-release.sh
 ```
+
+The Python entry point tests the real Rust binaries using AsyncSSH as an independent client.
+It covers usernames, routes, PTYs, resize, clipboard, forwarding restrictions, session capacity,
+timeouts, host-key preservation, shutdown cleanup and the native health check. Python exists
+only in the development/test environment. The compatibility `smoke_test.py` delegates to the
+native probe when invoked from a release directory containing the gateway.

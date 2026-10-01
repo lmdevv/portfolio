@@ -1,7 +1,10 @@
 # build output
 dist/
 .vercel/
+target/
 .turbo/
+result
+result-*
 
 # generated types
 .astro/

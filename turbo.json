@@ -2,8 +2,17 @@
   "$schema": "https://turborepo.dev/schema.json",
   "agentGuidance": false,
   "ui": "stream",
-  "globalDependencies": ["flake.nix", "flake.lock", "tsconfig.base.json"],
+  "globalDependencies": [
+    "flake.nix",
+    "flake.lock",
+    "tsconfig.base.json",
+    "Cargo.toml",
+    "Cargo.lock",
+    "nix/**",
+    "scripts/**"
+  ],
   "globalEnv": ["NODE_ENV", "PORTFOLIO_BUILD_PLATFORM"],
+  "globalPassThroughEnv": ["CARGO_HOME", "NIX_SSL_CERT_FILE", "SSL_CERT_FILE"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -17,7 +26,7 @@
     },
     "@portfolio/ssh#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/portfolio-*", "src/generated/**"]
+      "outputs": ["dist/portfolio-*"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],
@@ -30,8 +39,8 @@
       "outputs": [".astro/**"]
     },
     "@portfolio/ssh#typecheck": {
-      "dependsOn": ["^typecheck"],
-      "outputs": ["src/generated/**"]
+      "dependsOn": ["^typecheck", "@portfolio/content#build"],
+      "outputs": []
     },
     "//#lint": {
       "outputs": []
@@ -51,6 +60,10 @@
       "dependsOn": ["build"],
       "cache": false,
       "persistent": true
+    },
+    "test": {
+      "dependsOn": ["@portfolio/content#build"],
+      "outputs": []
     }
   }
 }

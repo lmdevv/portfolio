@@ -12,6 +12,8 @@
     "**/.astro/**",
     "**/coverage/**",
     ".direnv/**",
-    "apps/ssh/src/generated/**"
+    "**/target/**",
+    "**/.turbo/**",
+    "apps/ssh/assets/fonts.json"
   ]
 }

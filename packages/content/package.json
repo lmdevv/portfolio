@@ -10,7 +10,10 @@
     "./assets/*": "./assets/*"
   },
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build": "node --experimental-strip-types scripts/export-terminal.ts",
+    "build:drafts": "node --experimental-strip-types scripts/export-terminal.ts --drafts",
+    "test": "node --experimental-strip-types --test scripts/export-terminal.test.ts"
   },
   "dependencies": {
     "yaml": "^2.9.1",

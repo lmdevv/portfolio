@@ -1,5 +1,5 @@
 {
-  description = "A Nix-flake-based Node.js development environment";
+  description = "Portfolio workspace: Node.js, pnpm and Rust";
 
   inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
 
@@ -28,14 +28,18 @@
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
-          default = pkgs.mkShellNoCC {
+          default = pkgs.mkShell {
             # Keep cached native binaries separate across development platforms.
             PORTFOLIO_BUILD_PLATFORM = system;
 
             packages = with pkgs; [
               nodejs_22
               pnpm_10
-              bun
+              cargo
+              rustc
+              rustfmt
+              clippy
+              pkg-config
               (python3.withPackages (pythonPackages: [ pythonPackages.asyncssh ]))
             ];
           };

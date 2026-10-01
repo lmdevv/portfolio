@@ -1,72 +1,74 @@
 # @portfolio/ssh
 
-The portfolio as a terminal app: same pages, projects, experience, and posts as the website,
-built with [OpenTUI](https://opentui.com) + React on Bun, and compiled to a single binary meant
-to be served over SSH.
+Native Rust portfolio TUI using Ratatui and Crossterm. It renders the same shared content
+as the website, with the existing ASCII lettering, warp backgrounds, project cards,
+experience timeline, blog reader, portrait, help modal, keyboard navigation and mouse controls.
+
+The Rust source is separated into terminal setup, input/state, routing, canvas, theme,
+images, Markdown and individual page modules. The SSH protocol and PTY supervision live
+in the separate [gateway app](../ssh-server/README.md).
 
 ## Scripts
 
-| Script       | What it does                                                                       |
-| ------------ | ---------------------------------------------------------------------------------- |
-| `content`    | Snapshot published posts from `@portfolio/content` into `src/generated/content.ts` |
-| `dev`        | `content`, then run `src/main.tsx` from source with Bun                            |
-| `dev:drafts` | Same, including `packages/content/drafts`                                          |
-| `build`      | `content`, then compile `dist/portfolio-<os>-<arch>` for this machine              |
-| `build:all`  | `content`, then compile linux, macOS, and Windows (`.exe`), x64 + arm64            |
-| `typecheck`  | `content`, then `tsc`                                                              |
+Run inside the repository's Nix devshell.
 
-Arguments after `--` reach the app, e.g. `pnpm --filter @portfolio/ssh dev -- /blog --images ascii`.
-`bun scripts/build.ts --target linux-x64 --outdir out` compiles one target from whatever
-`src/generated/content.ts` currently holds.
+| Script       | Purpose                                                             |
+| ------------ | ------------------------------------------------------------------- |
+| `content`    | Export published shared content to the build snapshot               |
+| `dev`        | Export content, then run the native CLI through Cargo               |
+| `dev:drafts` | Run locally with unpublished drafts included                        |
+| `build`      | Build the current platform release to `dist/portfolio-<os>-<arch>`  |
+| `build:all`  | Build Linux x64/arm64 and the current macOS platform, if applicable |
+| `typecheck`  | Check Rust targets with Cargo                                       |
+| `test`       | Run routing, UI, input, reader and terminal-text checks             |
+
+The root `pnpm build:ssh` coordinates both native apps through Turborepo. To build a
+particular target or output directory:
+
+```sh
+pnpm --filter @portfolio/ssh content
+pnpm --filter @portfolio/ssh build --target linux-x64 --outdir /tmp/portfolio-release
+```
+
+The Linux binary is statically linked with musl for portability to the Debian GCP host.
+The ASCII font data is adapted from OpenTUI 0.5.12 under MIT; its attribution is embedded
+in `portfolio --licenses` and included in each deployment archive. OpenTUI and Bun are no
+longer runtime or build dependencies.
 
 ## Usage
 
+```sh
+portfolio [path] [--images auto|blocks|ascii|alt] [--motion|--no-motion]
+pnpm dev:ssh -- /blog --images ascii
 ```
-portfolio [path] [--images auto|blocks|ascii|alt] [--[no-]motion]
-```
 
-`path` accepts the same URLs as the website (`/blog`, `/blog/<slug>`, `/blog/category/<name>`)
-or a bare post slug. When the binary runs as an sshd `ForceCommand`, it reads
-`SSH_ORIGINAL_COMMAND`, so `ssh -t host /blog` opens the blog.
+Paths accept `/`, `/projects`, `/experience`, `/blog`, `/blog/<slug>`,
+`/blog/category/<category>`, `/about`, `/contact`, or a bare article slug. Unknown paths
+render the 404 page. Local `SSH_ORIGINAL_COMMAND` remains a fallback route when no path
+argument is supplied.
 
-| Key                          | Action                                             |
-| ---------------------------- | -------------------------------------------------- |
-| `1`-`6`, `tab` / `shift+tab` | switch pages                                       |
-| `j` `k` / arrows             | scroll or move the selection                       |
-| `h` `l` / arrows             | buttons on the home page, categories on the blog   |
-| `enter`                      | open the selected item or copy its link            |
-| `y` / `Y`                    | copy the repo / live link (OSC 52, works over SSH) |
-| `i`                          | cycle image mode                                   |
-| `m`                          | toggle motion                                      |
-| `esc` / `backspace`          | back                                               |
-| `?`                          | help                                               |
-| `q` / `ctrl+c`               | quit                                               |
+| Keys                                      | Action                               |
+| ----------------------------------------- | ------------------------------------ |
+| `1`–`6`, Tab / Shift+Tab                  | Change primary page                  |
+| Arrows, `h/j/k/l`                         | Select, change categories, or scroll |
+| Enter                                     | Follow selection or copy a link      |
+| Esc / Backspace                           | Back; dismiss help                   |
+| PageUp / PageDown, Ctrl+U / Ctrl+D, `g/G` | Scroll                               |
+| `i`                                       | Cycle image modes                    |
+| `m`                                       | Toggle motion                        |
+| `y/Y`                                     | Copy selected link using OSC 52      |
+| `?`                                       | Show help                            |
+| `q`, Ctrl+C                               | Exit and restore the terminal        |
 
-## Images
+Mouse clicks, hover, wheel scrolling and terminal resizing are supported. OSC 8 links
+are clickable in supporting terminals. Auto images negotiate Kitty/Sixel/iTerm2 support
+and fall back to Unicode blocks; ASCII and alt text work in simpler terminals. Native
+image protocols are terminal-dependent and may vary from OpenTUI's rendering.
 
-Pick a mode with `--images`, `PORTFOLIO_IMAGES`, or `i` at runtime:
+`PORTFOLIO_IMAGES` selects the initial image mode. `PORTFOLIO_MOTION=0|1` overrides the
+motion default; motion starts off when SSH environment markers are present. CLI flags
+take precedence. Remote sessions always start still, with `m` available to visitors.
 
-- `auto`: Kitty graphics or Sixel when the terminal supports them, Unicode quadrant blocks otherwise
-  (always blocks under tmux). `OPENTUI_IMAGE_PROTOCOL=kitty|sixel|blocks` forces one.
-- `blocks`: Unicode quadrant blocks everywhere.
-- `ascii`: character-ramp ASCII art, tinted with the image's colors.
-- `alt`: a card with the image's alt text.
-
-## Content
-
-`scripts/generate-content.ts` writes posts to `src/generated/content.ts` (gitignored) with an
-`import ... with { type: "file" }` per image, so `bun build --compile` embeds posts and images in
-the binary. Drafts are embedded only with `--drafts`. Posts whose frontmatter fails the shared
-schema are skipped with a warning.
-
-## Motion and bandwidth
-
-The warp backgrounds redraw a few times a second, which costs roughly 40-90 KB/s over SSH. Motion
-therefore starts off when `SSH_CONNECTION`, `SSH_CLIENT`, or `SSH_TTY` is set; `m`, `--motion`, or
-`PORTFOLIO_MOTION=1` turn it on.
-
-## Deployment
-
-The public SSH service and GitHub Actions deployment are documented in
-[deploy/ssh](../../deploy/ssh/README.md). Pushes to `master` build and deploy the Linux client;
-Cloudflare Pages separately deploys the website from the same push.
+`--snapshot WIDTH HEIGHT` emits deterministic cell JSON without a terminal.
+`--content FILE` overrides embedded content locally, for fixtures or previewing content;
+visitors cannot pass either flag through the SSH gateway.

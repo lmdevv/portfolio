@@ -6,12 +6,6 @@ allowBuilds:
   esbuild: true
   sharp: true
 
-# Fetch Linux, macOS, and Windows native binaries regardless of host, so the ssh app can cross-compile.
-supportedArchitectures:
-  os: [current, linux, darwin, win32]
-  cpu: [current, x64, arm64]
-  libc: [current, glibc]
-
 catalog:
   "@types/react": ^19.2.0
   "@types/react-dom": ^19.2.0

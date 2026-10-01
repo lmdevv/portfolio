@@ -6,16 +6,53 @@ revision=${2:?git revision required}
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid revision' >&2; exit 1; }
 release="/opt/portfolio/releases/$revision"
 previous=$(readlink /opt/portfolio/current || true)
+
+healthcheck() {
+  if [[ -x "$1/portfolio-ssh-server" ]]; then
+    "$1/portfolio-ssh-server" --check
+  else
+    # Retained pre-migration releases on existing hosts can still roll back.
+    python3 "$1/smoke_test.py"
+  fi
+}
+
 if [[ "$previous" == "$release" ]]; then
-  python3 "$release/smoke_test.py"
+  healthcheck "$release"
   echo "Already deployed $revision"
   exit 0
 fi
+
+# Only the files produced by CI belong in this root-owned release directory.
+while IFS= read -r member; do
+  case "$member" in
+    ./|./portfolio|./portfolio-ssh-server|./portfolio-ssh.service|./OpenTUI-LICENSE.txt) ;;
+    *) echo "Unexpected archive entry: $member" >&2; exit 1 ;;
+  esac
+done < <(tar -tzf "$archive")
 install -d -m 0755 "$release"
-tar -xzf "$archive" --directory "$release" --no-same-owner
-chmod 0755 "$release/portfolio"
-chmod 0644 "$release/server.py" "$release/portfolio-ssh.service"
-python3 -m py_compile "$release/server.py"
+tar -xzf "$archive" --directory "$release" --no-same-owner --no-same-permissions
+chmod 0755 "$release/portfolio" "$release/portfolio-ssh-server"
+chmod 0644 "$release/portfolio-ssh.service" "$release/OpenTUI-LICENSE.txt"
+"$release/portfolio" --version
+"$release/portfolio-ssh-server" --version
+
+rollback() {
+  local status=$?
+  trap - ERR
+  journalctl -u portfolio-ssh --no-pager -n 30 >&2 || true
+  if [[ -n "$previous" && -d "$previous" ]]; then
+    ln -sfn "$previous" /opt/portfolio/current.rollback
+    mv -Tf /opt/portfolio/current.rollback /opt/portfolio/current
+    install -m 0644 /opt/portfolio/current/portfolio-ssh.service /etc/systemd/system/portfolio-ssh.service
+    systemctl daemon-reload
+    systemctl restart portfolio-ssh
+    echo "Restored $previous" >&2
+  else
+    systemctl stop portfolio-ssh || true
+  fi
+  exit "$status"
+}
+trap rollback ERR
 install -m 0644 "$release/portfolio-ssh.service" /etc/systemd/system/portfolio-ssh.service
 ln -sfn "$release" /opt/portfolio/current.next
 mv -Tf /opt/portfolio/current.next /opt/portfolio/current
@@ -23,37 +60,27 @@ systemctl daemon-reload
 systemctl enable portfolio-ssh
 systemctl restart portfolio-ssh
 
-# Check the actual public SSH handshake, not only whether systemd says active.
 healthy=false
 for _ in $(seq 1 15); do
-  if python3 "$release/smoke_test.py"; then
+  if healthcheck "$release"; then
     healthy=true
     break
   fi
   sleep 1
 done
 if [[ "$healthy" != true ]]; then
-  journalctl -u portfolio-ssh --no-pager -n 30 >&2
-  if [[ -n "$previous" ]]; then
-    ln -sfn "$previous" /opt/portfolio/current.rollback
-    mv -Tf /opt/portfolio/current.rollback /opt/portfolio/current
-    install -m 0644 /opt/portfolio/current/portfolio-ssh.service /etc/systemd/system/portfolio-ssh.service
-    systemctl daemon-reload
-    systemctl restart portfolio-ssh
-  fi
-  exit 1
+  false # Trigger the same rollback used for restart failures.
 fi
+trap - ERR
 echo "Deployed $revision"
 
-# Bound disk usage while retaining the current release and the previous release.
-python3 - "$release" "$previous" <<'PY'
-import re, shutil, sys
-from pathlib import Path
-releases = sorted((p for p in Path('/opt/portfolio/releases').iterdir()
-                   if p.is_dir() and re.fullmatch(r'[0-9a-f]{40}', p.name)),
-                  key=lambda p: p.stat().st_mtime, reverse=True)
-protected = {Path(p) for p in sys.argv[1:] if p}
-for path in releases[3:]:
-    if path not in protected:
-        shutil.rmtree(path)
-PY
+# Keep the three newest releases plus current/previous rollback candidates.
+mapfile -t revisions < <(find /opt/portfolio/releases -mindepth 1 -maxdepth 1 -type d \
+  -printf '%T@ %f\n' | sort -nr | awk '{print $2}')
+for index in "${!revisions[@]}"; do
+  candidate="/opt/portfolio/releases/${revisions[$index]}"
+  if (( index >= 3 )) && [[ "${revisions[$index]}" =~ ^[0-9a-f]{40}$ ]] \
+    && [[ "$candidate" != "$release" && "$candidate" != "$previous" ]]; then
+    rm -rf -- "$candidate"
+  fi
+done

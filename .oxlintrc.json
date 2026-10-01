@@ -13,7 +13,9 @@
     "**/.astro/**",
     "**/coverage/**",
     ".direnv/**",
-    "apps/ssh/src/generated/**"
+    "**/target/**",
+    "**/.turbo/**",
+    "apps/ssh/assets/fonts.json"
   ],
   "overrides": [
     {
@@ -35,19 +37,16 @@
       }
     },
     {
-      "files": ["apps/ssh/**", "packages/content/src/**", "apps/web/astro.config.mjs"],
+      "files": [
+        "apps/ssh/**",
+        "apps/ssh-server/**",
+        "packages/content/src/**",
+        "packages/content/scripts/**",
+        "scripts/**",
+        "apps/web/astro.config.mjs"
+      ],
       "env": {
         "node": true
-      }
-    },
-    {
-      "files": ["apps/ssh/**"],
-      "env": {
-        "bun": true
-      },
-      "rules": {
-        "react/refs": "off",
-        "react/set-state-in-effect": "off"
       }
     }
   ]

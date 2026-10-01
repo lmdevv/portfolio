@@ -7,7 +7,7 @@ ConditionPathExists=/opt/portfolio/current/portfolio
 [Service]
 User=portfolio
 Group=portfolio
-ExecStart=/usr/bin/python3 /opt/portfolio/current/server.py
+ExecStart=/opt/portfolio/current/portfolio-ssh-server
 Restart=on-failure
 RestartSec=5
 StateDirectory=portfolio
@@ -28,6 +28,10 @@ TasksMax=128
 LimitNOFILE=256
 Environment=PORTFOLIO_MAX_SESSIONS=4
 Environment=PORTFOLIO_SESSION_SECONDS=600
+Environment=PORTFOLIO_MAX_CONNECTIONS=32
+Environment=PORTFOLIO_BIND=::
+Environment=PORTFOLIO_PORT=22
+Environment=PORTFOLIO_HOST_KEY=/var/lib/portfolio/ssh_host_ed25519_key
 
 [Install]
 WantedBy=multi-user.target

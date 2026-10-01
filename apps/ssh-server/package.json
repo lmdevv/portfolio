@@ -1,0 +1,15 @@
+{
+  "name": "@portfolio/ssh-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../scripts/dev-rust.mjs portfolio-ssh-server",
+    "build": "node ../../scripts/build-rust.mjs portfolio-ssh-server",
+    "typecheck": "cargo check --package portfolio-ssh-server --all-targets --locked",
+    "test": "cargo test --package portfolio-ssh-server --locked"
+  },
+  "devDependencies": {
+    "@portfolio/ssh": "workspace:*"
+  }
+}

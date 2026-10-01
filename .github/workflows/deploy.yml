@@ -16,28 +16,45 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            .turbo
+          key: portfolio-${{ runner.os }}-${{ hashFiles('flake.lock', 'Cargo.lock', 'pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            portfolio-${{ runner.os }}-${{ hashFiles('flake.lock', 'Cargo.lock', 'pnpm-lock.yaml') }}-
       - name: Install dependencies
         run: nix develop -c pnpm install --frozen-lockfile
       - name: Check workspace
         run: nix develop -c pnpm check
+      - name: Test workspace
+        run: nix develop -c pnpm test
+      - name: Build website
+        run: nix develop -c pnpm build
+      - name: Build portable Rust CLI and server
+        run: nix develop -c pnpm build:ssh
       - name: Test public SSH service
         run: |
           nix develop -c python3 deploy/ssh/test_server.py
-          bash -n deploy/ssh/bootstrap.sh deploy/ssh/install-release.sh deploy/ssh/provision-gcp.sh
-      - name: Build website
-        run: nix develop -c pnpm build
-      - name: Build SSH client
-        run: nix develop -c pnpm build:ssh
+          bash -n deploy/ssh/bootstrap.sh deploy/ssh/install-release.sh deploy/ssh/provision-gcp.sh deploy/ssh/test-release.sh deploy/ssh/test-install-release.sh
       - name: Package SSH release
         run: |
           mkdir release
           cp apps/ssh/dist/portfolio-linux-x64 release/portfolio
-          cp deploy/ssh/server.py deploy/ssh/smoke_test.py deploy/ssh/portfolio-ssh.service release/
+          cp apps/ssh-server/dist/portfolio-ssh-server-linux-x64 release/portfolio-ssh-server
+          cp deploy/ssh/portfolio-ssh.service apps/ssh/assets/OpenTUI-LICENSE.txt release/
           tar -czf portfolio-ssh.tar.gz -C release .
+      - name: Test release without Nix or language runtimes
+        run: bash deploy/ssh/test-release.sh release
+      - name: Test installation and rollback
+        run: bash deploy/ssh/test-install-release.sh
       - uses: actions/upload-artifact@v7
         with:
           name: portfolio-ssh

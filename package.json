@@ -5,17 +5,20 @@
   "scripts": {
     "dev": "turbo run dev --filter=@portfolio/web --env-mode=loose",
     "build": "turbo run build --filter=@portfolio/web",
-    "build:all": "turbo run build",
+    "build:all": "node scripts/turbo.mjs run build",
     "preview": "turbo run preview --filter=@portfolio/web --env-mode=loose",
     "dev:ssh": "pnpm --filter @portfolio/ssh dev",
     "dev:ssh:drafts": "pnpm --filter @portfolio/ssh dev:drafts",
-    "build:ssh": "turbo run build --filter=@portfolio/ssh",
-    "typecheck": "turbo run typecheck",
-    "lint": "oxlint --deny-warnings .",
-    "lint:fix": "oxlint --fix --deny-warnings .",
-    "format": "oxfmt --write .",
-    "format:check": "oxfmt --check .",
-    "check": "turbo run lint format:check typecheck"
+    "build:ssh": "node scripts/turbo.mjs run build --filter=@portfolio/ssh-server",
+    "typecheck": "node scripts/turbo.mjs run typecheck",
+    "lint": "pnpm content:ssh && oxlint --deny-warnings . && cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "lint:fix": "pnpm content:ssh && oxlint --fix --deny-warnings . && cargo clippy --workspace --all-targets --locked --fix --allow-dirty --allow-staged -- -D warnings",
+    "format": "oxfmt --write . && cargo fmt --all",
+    "format:check": "oxfmt --check . && cargo fmt --all --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck",
+    "test": "node scripts/turbo.mjs run test",
+    "content:ssh": "pnpm --filter @portfolio/content build",
+    "dev:ssh-server": "pnpm --filter @portfolio/ssh-server dev"
   },
   "devDependencies": {
     "oxfmt": "0.71.0",
