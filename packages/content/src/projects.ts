@@ -11,6 +11,24 @@ export type Project = {
 
 export const projects: Project[] = [
   {
+    title: "Lar Media Service",
+    description:
+      "A self-hosted streaming service for movies, TV, and music with one sign-in for you and your agents.",
+    url: "https://github.com/lmdevv/media",
+    homepage: { url: "https://lar-docs.lmdev.workers.dev/", label: "Docs", kind: "web" },
+    languages: ["TypeScript", "React", "Effect", "Convex"],
+    topics: ["self-hosted", "ffmpeg", "hls", "nixos"],
+  },
+  {
+    title: "Tabherd",
+    description:
+      "A browser extension and local native bridge that connect AI agents to your real browser through MCP tools and a JSON CLI, with tiered permissions for Chrome and Firefox.",
+    url: "https://github.com/lmdevv/tabherd",
+    homepage: { url: "https://lmdevv.github.io/tabherd/", label: "Docs", kind: "web" },
+    languages: ["TypeScript", "WXT", "Node.js", "Nix"],
+    topics: ["mcp", "browser-extension", "ai-agents", "native-messaging"],
+  },
+  {
     title: "Tabby",
     description:
       "A WXT browser extension for organizing tabs into draggable workspace groups, with IndexedDB persistence, keyboard shortcuts, and a custom React dashboard UI.",
