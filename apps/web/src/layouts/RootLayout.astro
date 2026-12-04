@@ -43,7 +43,7 @@ const defaultDescription = profile.description;
 		<meta name="twitter:description" content={defaultDescription} />
 		<meta name="twitter:image" content="/social-image.jpg" />
 
-		<Font cssVariable="--font-geist" preload />
+		<Font cssVariable="--font-geist" preload={[{ style: "normal" }]} />
 		<ClientRouter />
 		<LoadingIndicator color="#f4f4f5" height="2px" />
 
