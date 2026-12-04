@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "agentGuidance": false,
   "ui": "stream",
   "globalDependencies": ["flake.nix", "flake.lock", "tsconfig.base.json"],
   "globalEnv": ["NODE_ENV", "PORTFOLIO_BUILD_PLATFORM"],
