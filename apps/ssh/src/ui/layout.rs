@@ -102,7 +102,15 @@ impl App {
             }
             let mut content = Canvas::new(cw);
             let selected_rect = match self.route {
-                Route::Projects => project_page(&mut content, &self.content, self.selected),
+                Route::Projects => {
+                    self.project_columns = if cw >= 110 { 2 } else { 1 };
+                    project_page(
+                        &mut content,
+                        &self.content,
+                        self.selected,
+                        self.project_columns,
+                    )
+                }
                 Route::Experience => {
                     experience_page(&mut content, &self.content);
                     None
@@ -125,6 +133,7 @@ impl App {
                         i,
                         &self.images,
                         self.image_mode,
+                        &mut self.code_blocks,
                     );
                     None
                 }

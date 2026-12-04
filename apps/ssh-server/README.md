@@ -1,7 +1,7 @@
 # @portfolio/ssh-server
 
 Native Rust public SSH gateway using russh. Each accepted PTY launches the separate
-`portfolio` CLI with a sanitized environment and a literal route argument. It never
+`portfolio` CLI with a sanitized environment and literal route text. It never
 runs a command shell or selects an OS user from the SSH username.
 
 `pnpm build:ssh` builds both apps. `pnpm dev:ssh-server` runs an isolated development
@@ -43,8 +43,9 @@ with cancellation and the session deadline active even if a remote reader stalls
 dimensions are bounded to 1000×400. Disconnect, timeout and service shutdown cancel the
 child supervisor and reap the child. SIGTERM and Ctrl+C stop the listener.
 
-PTYs are required. Exec requests accept bounded page paths only; CLI options, spaces,
-metacharacters and control bytes are rejected. Environment requests, SFTP, TCP/Unix socket
+PTYs are required. Exec requests accept up to 512 characters of route text and reject control
+characters. The CLI reads the route from `SSH_ORIGINAL_COMMAND`. Visitors can request zlib
+compression with `ssh -C`. Environment requests, SFTP, TCP/Unix socket
 forwarding, agent forwarding and X11 remain disabled. SSH authentication intentionally
 accepts arbitrary usernames because this is a public portfolio, under systemd's fixed
 unprivileged `portfolio` account.

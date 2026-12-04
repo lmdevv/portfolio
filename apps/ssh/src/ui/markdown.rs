@@ -1,10 +1,11 @@
 use super::{
     canvas::{Canvas, Glyph},
+    code::CodeBlocks,
     images::Images,
     theme::*,
 };
 use crate::options::ImageMode;
-use pulldown_cmark::{Event as MdEvent, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event as MdEvent, Options, Parser, Tag, TagEnd};
 use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
@@ -18,13 +19,14 @@ pub(crate) fn markdown(
     mode: ImageMode,
     w: usize,
     start: usize,
+    code_blocks: &mut CodeBlocks,
 ) -> usize {
     let mut y = start;
     let mut pending: Vec<Glyph> = vec![];
     let mut stack: Vec<(Style, Option<String>)> = vec![(style(TEXT, false), None)];
     let mut lists: Vec<Option<u64>> = vec![];
     let mut quote = 0;
-    let mut code = false;
+    let mut code = None;
     let mut image_tag: Option<(String, String)> = None;
     let mut table = false;
     let mut table_cell = false;
@@ -113,9 +115,15 @@ pub(crate) fn markdown(
                     quote += 1;
                     stack.push((style(0xe4e4e7, false).add_modifier(Modifier::ITALIC), None));
                 }
-                Tag::CodeBlock(_) => {
+                Tag::CodeBlock(kind) => {
                     flush(c, &mut pending, &mut y, quote);
-                    code = true
+                    let language = match kind {
+                        CodeBlockKind::Fenced(info) => {
+                            info.split_whitespace().next().unwrap_or("").to_owned()
+                        }
+                        CodeBlockKind::Indented => String::new(),
+                    };
+                    code = Some((language, String::new()));
                 }
                 Tag::Image { dest_url, .. } => {
                     flush(c, &mut pending, &mut y, quote);
@@ -164,16 +172,17 @@ pub(crate) fn markdown(
                     y += 1
                 }
                 TagEnd::CodeBlock => {
-                    code = false;
+                    if let Some(block) = code.take() {
+                        y = code_blocks.draw(c, y, w, block);
+                    }
                     y += 1
                 }
                 TagEnd::Image => {
                     if let Some((src, alt)) = image_tag.take() {
                         let id = text_field(&article["images"], &src);
                         let iw = w.min(90);
-                        let ih = images
-                            .sources
-                            .get(id)
+                        let image = (mode != ImageMode::Alt).then(|| images.get(id)).flatten();
+                        let ih = image
                             .map(|i| {
                                 ((iw as f64 / i.width() as f64 * i.height() as f64 / 2.).round()
                                     as usize)
@@ -188,10 +197,7 @@ pub(crate) fn markdown(
                             mode,
                             false,
                         );
-                        if !alt.is_empty()
-                            && mode != ImageMode::Alt
-                            && images.sources.contains_key(id)
-                        {
+                        if !alt.is_empty() && image.is_some() {
                             y += c.paragraph(
                                 0,
                                 y,
@@ -220,11 +226,8 @@ pub(crate) fn markdown(
             MdEvent::Text(text) => {
                 if let Some((_, alt)) = &mut image_tag {
                     alt.push_str(&text)
-                } else if code {
-                    for line in sanitize_text(&text).split_terminator('\n') {
-                        c.text(0, y, line, style(0xe4e4e7, false).bg(rgb(SURFACE)));
-                        y += 1;
-                    }
+                } else if let Some((_, block)) = &mut code {
+                    block.push_str(&text);
                 } else {
                     let (st, link) = stack.last().unwrap();
                     pending.extend(sanitize_text(&text).chars().map(|ch| Glyph {

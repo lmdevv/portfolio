@@ -1,8 +1,7 @@
-use super::{App, Images, parse_route, routes::Route, theme};
+use super::{App, parse_route, routes::Route, theme};
 use crate::{content, options::ImageMode};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use ratatui::buffer::Buffer;
-use ratatui_image::picker::Picker;
 use serde_json::json;
 
 fn app(path: &str) -> App {
@@ -14,8 +13,7 @@ fn app(path: &str) -> App {
         {"title":"Other fixture", "slug":"other", "category":"Web", "body":"Other text", "images":{}}
     ]);
     let route = parse_route(path, &content);
-    let images = Images::new(&content, Picker::halfblocks());
-    App::new(content, route, images, false, ImageMode::Blocks)
+    App::new(content, route, false, ImageMode::Blocks)
 }
 
 fn key(app: &mut App, code: KeyCode) -> bool {
@@ -112,7 +110,6 @@ fn categories_reader_images_links_and_related_articles_work() {
             .any(|link| link.url == "https://example.com")
     );
     assert!(!visible.contains("Other fixture"));
-    assert!(reader.images.sources.contains_key("photo"));
 }
 
 #[test]
@@ -122,4 +119,58 @@ fn terminal_text_and_links_cannot_inject_control_sequences() {
     assert!(!theme::valid_url("https://example.com/\x1b]52;c;evil"));
     assert!(theme::valid_url("mailto:luis@example.com"));
     assert_eq!(theme::text_width("界a"), 3);
+}
+
+#[test]
+fn published_routes_normalize_repeated_separators() {
+    assert!(text(&app("/blog//reader").frame(120, 40)).contains("Reader fixture"));
+    assert!(text(&app("/blog//category/rust").frame(120, 40)).contains("Related fixture"));
+}
+
+#[test]
+fn horizontal_navigation_stays_in_the_project_grid() {
+    let mut projects = app("/projects");
+    projects.frame(80, 30);
+    let first = projects.selected_link(false).unwrap();
+    key(&mut projects, KeyCode::Char('l'));
+    assert_eq!(
+        projects.selected_link(false).as_deref(),
+        Some(first.as_str())
+    );
+    projects.frame(200, 40);
+    key(&mut projects, KeyCode::Char('l'));
+    assert_ne!(
+        projects.selected_link(false).as_deref(),
+        Some(first.as_str())
+    );
+}
+
+#[test]
+fn article_code_remains_readable_in_narrow_terminals() {
+    let mut reader = app("/blog/reader");
+    reader.content["articles"][0]["body"] = json!(format!(
+        "```rust\n    let value = {}tail_marker;\n```",
+        "1 + ".repeat(35)
+    ));
+    let visible = text(&reader.frame(80, 40));
+    assert!(visible.contains("    let value"));
+    assert!(visible.contains("tail_marker;"));
+}
+
+#[test]
+fn fenced_code_highlights_language_tokens() {
+    let mut reader = app("/blog/reader");
+    reader.content["articles"][0]["body"] = json!("```rust\nfn main() {}\n```");
+    let screen = reader.frame(120, 40);
+    let cells = screen.content.chunks(usize::from(screen.area.width));
+    let (line, start) = cells
+        .filter_map(|line| {
+            let text = line.iter().map(|cell| cell.symbol()).collect::<String>();
+            text.char_indices()
+                .position(|(byte, _)| text[byte..].starts_with("fn main()"))
+                .map(|index| (line, index))
+        })
+        .next()
+        .expect("the fenced line renders");
+    assert_ne!(line[start].modifier, line[start + 3].modifier);
 }

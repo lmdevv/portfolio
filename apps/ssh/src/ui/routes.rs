@@ -13,16 +13,16 @@ pub(crate) enum Route {
     Missing(String),
 }
 impl Route {
-    pub(crate) fn section(&self) -> usize {
-        match self {
+    pub(crate) fn section(&self) -> Option<usize> {
+        Some(match self {
             Self::Home => 0,
             Self::Projects => 1,
             Self::Experience => 2,
             Self::Blog(_) | Self::Article(_) => 3,
             Self::About => 4,
             Self::Contact => 5,
-            Self::Missing(_) => 0,
-        }
+            Self::Missing(_) => return None,
+        })
     }
 }
 pub(crate) fn numbered(n: usize) -> Route {
@@ -36,29 +36,32 @@ pub(crate) fn numbered(n: usize) -> Route {
     }
 }
 pub(crate) fn parse_route(path: &str, a: &Value) -> Route {
-    let p = path.trim().trim_matches('/');
-    match p {
-        "" | "home" => Route::Home,
-        "projects" => Route::Projects,
-        "experience" => Route::Experience,
-        "blog" => Route::Blog(None),
-        "about" => Route::About,
-        "contact" => Route::Contact,
-        _ => {
-            if let Some(cat) = p.strip_prefix("blog/category/")
-                && let Some(category) = items(&a["articles"])
-                    .iter()
-                    .map(|v| text_field(v, "category"))
-                    .find(|c| c.to_lowercase().replace(' ', "-") == cat)
-            {
-                return Route::Blog(Some(category.into()));
-            }
-            let slug = p.strip_prefix("blog/").unwrap_or(p);
-            items(&a["articles"])
-                .iter()
-                .position(|v| text_field(v, "slug") == slug)
-                .map(Route::Article)
-                .unwrap_or(Route::Missing(format!("/{p}")))
-        }
+    let path = path.trim().trim_matches('/');
+    let parts: Vec<_> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let missing = || Route::Missing(format!("/{path}"));
+    let articles = items(&a["articles"]);
+    let article = |slug: &str| {
+        articles
+            .iter()
+            .position(|v| text_field(v, "slug") == slug)
+            .map(Route::Article)
+            .unwrap_or_else(missing)
+    };
+    match parts.as_slice() {
+        [] | ["home", ..] => Route::Home,
+        ["projects"] => Route::Projects,
+        ["experience"] => Route::Experience,
+        ["about"] => Route::About,
+        ["contact"] => Route::Contact,
+        ["projects" | "experience" | "about" | "contact", ..] => missing(),
+        ["blog"] => Route::Blog(None),
+        ["blog", "category", slug, ..] => articles
+            .iter()
+            .map(|v| text_field(v, "category"))
+            .find(|c| c.to_lowercase().replace(' ', "-") == *slug)
+            .map(|c| Route::Blog(Some(c.into())))
+            .unwrap_or_else(missing),
+        ["blog", rest @ ..] => article(&rest.join("/")),
+        _ => article(path),
     }
 }

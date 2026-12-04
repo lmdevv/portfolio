@@ -4,7 +4,6 @@ mod ui;
 
 use anyhow::{Context, ensure};
 use clap::Parser;
-use ratatui_image::picker::Picker;
 
 fn main() {
     if let Err(error) = run() {
@@ -30,8 +29,7 @@ fn run() -> anyhow::Result<()> {
     let route = ui::parse_route(&path, &content);
     let motion =
         options.snapshot.is_none() && options::motion_enabled(options.motion, options.no_motion);
-    let images = ui::Images::new(&content, Picker::halfblocks());
-    let app = ui::App::new(content, route, images, motion, options.images);
+    let app = ui::App::new(content, route, motion, options.images);
     if let Some(size) = options.snapshot {
         let (width, height) = (usize::from(size[0]), usize::from(size[1]));
         ensure!(

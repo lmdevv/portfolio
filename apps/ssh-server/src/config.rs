@@ -121,12 +121,7 @@ impl Config {
 }
 
 pub(crate) fn valid_route(route: &str) -> bool {
-    !route.is_empty()
-        && route.len() <= 512
-        && !route.starts_with('-')
-        && route
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"/-_".contains(&c))
+    route.chars().count() <= 512 && !route.chars().any(char::is_control)
 }
 
 pub(crate) fn terminal_size(cols: u32, rows: u32) -> portable_pty::PtySize {
@@ -155,28 +150,23 @@ pub(crate) fn terminal_name(name: &str) -> &str {
 mod tests {
     use super::*;
     #[test]
-    fn routes_cannot_be_options_or_commands() {
+    fn route_text_allows_unicode_and_punctuation_within_its_bounds() {
         for path in [
+            "",
             "/",
             "/projects",
-            "/blog/a-post",
-            "about",
-            "/blog/category/rust",
+            "/blog/release.v1",
+            "/blog/category/café",
+            "/a b",
+            "--version",
         ] {
             assert!(valid_route(path));
         }
-        for path in [
-            "",
-            "--motion",
-            "$(id)",
-            "/blog;touch /tmp/x",
-            "/about\n",
-            "/a b",
-            "/a\0b",
-        ] {
+        for path in ["/about\n", "/a\0b", "/a\x7fb"] {
             assert!(!valid_route(path));
         }
-        assert!(!valid_route(&"a".repeat(513)));
+        assert!(valid_route(&"é".repeat(512)));
+        assert!(!valid_route(&"é".repeat(513)));
     }
     #[test]
     fn remote_terminal_sizes_and_names_are_bounded() {

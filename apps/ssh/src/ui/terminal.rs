@@ -11,7 +11,7 @@ use ratatui::{
     buffer::{Buffer, Cell},
     style::{Color, Modifier},
 };
-use ratatui_image::picker::Picker;
+use ratatui_image::picker::{Picker, ProtocolType};
 use serde_json::{Value, json};
 use std::{
     io::{self, IsTerminal, Write},
@@ -30,6 +30,30 @@ impl Drop for TerminalGuard {
         );
         let _ = io::stdout().flush();
     }
+}
+
+fn image_picker() -> Picker {
+    let forced = match std::env::var("OPENTUI_IMAGE_PROTOCOL").as_deref() {
+        Ok("blocks") => return Picker::halfblocks(),
+        Ok("kitty") => Some(ProtocolType::Kitty),
+        Ok("sixel") => Some(ProtocolType::Sixel),
+        _ => None,
+    };
+    if forced.is_none()
+        && (std::env::var_os("TMUX").is_some()
+            || std::env::var("TERM").is_ok_and(|term| term.starts_with("tmux"))
+            || matches!(
+                std::env::var("OPENTUI_GRAPHICS").as_deref(),
+                Ok("false" | "0")
+            ))
+    {
+        return Picker::halfblocks();
+    }
+    let mut picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
+    if let Some(protocol) = forced {
+        picker.set_protocol_type(protocol);
+    }
+    picker
 }
 pub(crate) fn cell_sgr(st: &Cell) -> String {
     let mut codes = vec!["0".to_owned()];
@@ -92,10 +116,8 @@ pub(crate) fn run(mut app: App) -> io::Result<()> {
         crossterm::cursor::Hide
     )?;
     crossterm::style::force_color_output(true);
-    if app.image_mode == ImageMode::Auto {
-        app.images.picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
-    }
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+    let mut picker_initialized = false;
     let mut dirty = true;
     let mut last_frame = Instant::now() - Duration::from_secs(1);
     let mut old_view = None;
@@ -109,6 +131,10 @@ pub(crate) fn run(mut app: App) -> io::Result<()> {
             || toast_expired
             || app.motion && now.duration_since(last_frame) >= Duration::from_millis(250)
         {
+            if app.image_mode == ImageMode::Auto && !picker_initialized {
+                app.images.picker = image_picker();
+                picker_initialized = true;
+            }
             let size = terminal.size()?;
             let view = (
                 app.route.clone(),

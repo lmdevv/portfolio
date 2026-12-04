@@ -112,6 +112,9 @@ pub(crate) async fn run(config: Config) -> anyhow::Result<()> {
             Some(_) = clients.join_next(), if !clients.is_empty() => {},
             accepted = listener.accept() => {
                 let (stream,_) = accepted?;
+                if let Err(error) = stream.set_nodelay(settings.nodelay) {
+                    eprintln!("Could not set TCP_NODELAY: {error}");
+                }
                 let Ok(permit) = connections.clone().try_acquire_owned() else { drop(stream); continue; };
                 let settings = settings.clone();
                 let state = state.clone();

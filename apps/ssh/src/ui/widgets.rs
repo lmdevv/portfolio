@@ -5,7 +5,13 @@ use crate::ui::routes::numbered;
 use crate::ui::theme::*;
 use ratatui::style::Style;
 
-pub(crate) fn footer(c: &mut Canvas, w: usize, h: usize, active: usize, toast: Option<&str>) {
+pub(crate) fn footer(
+    c: &mut Canvas,
+    w: usize,
+    h: usize,
+    active: Option<usize>,
+    toast: Option<&str>,
+) {
     c.fill(0, h - 1, w, 1, Style::default().bg(rgb(BG)));
     let compact = w < 96;
     let mut x = 2;
@@ -13,7 +19,8 @@ pub(crate) fn footer(c: &mut Canvas, w: usize, h: usize, active: usize, toast: O
         .iter()
         .enumerate()
     {
-        let v = if compact && i != active {
+        let active = active == Some(i);
+        let v = if compact && !active {
             format!("{}", i + 1)
         } else {
             format!("{} {label}", i + 1)
@@ -22,20 +29,13 @@ pub(crate) fn footer(c: &mut Canvas, w: usize, h: usize, active: usize, toast: O
             x,
             h - 1,
             &v,
-            style(if i == active { STRONG } else { SUBTLE }, i == active),
+            style(if active { STRONG } else { SUBTLE }, active),
         );
         c.put(
             x,
             h - 1,
             &(i + 1).to_string(),
-            style(
-                if compact && i == active {
-                    STRONG
-                } else {
-                    FAINT
-                },
-                i == active,
-            ),
+            style(if compact && active { STRONG } else { FAINT }, active),
         );
         c.hit(x, h - 1, text_width(&v), 1, Action::Navigate(numbered(i)));
         x += text_width(&v) + if compact { 2 } else { 3 };

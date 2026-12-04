@@ -38,15 +38,13 @@ pub(crate) fn spawn(
     let config = &state.config;
     let pair = native_pty_system().openpty(size)?;
     let mut command = CommandBuilder::new(config.binary()?);
-    if !route.is_empty() {
-        command.arg(route);
-    }
     command.arg("--no-motion");
     command.env_clear();
     command.env("TERM", term);
     command.env("COLORTERM", "truecolor");
     command.env("LANG", "C.UTF-8");
     command.env("SSH_CONNECTION", "portfolio-gateway");
+    command.env("SSH_ORIGINAL_COMMAND", route);
     command.env("PORTFOLIO_MOTION", "0");
     command.cwd(std::env::temp_dir());
 

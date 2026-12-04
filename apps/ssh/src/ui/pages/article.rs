@@ -2,6 +2,7 @@ use super::article_meta;
 use crate::options::ImageMode;
 use crate::ui::app::Action;
 use crate::ui::canvas::Canvas;
+use crate::ui::code::CodeBlocks;
 use crate::ui::images::Images;
 use crate::ui::markdown::markdown;
 use crate::ui::routes::Route;
@@ -15,6 +16,7 @@ pub(crate) fn article_page(
     index: usize,
     images: &Images,
     mode: ImageMode,
+    code_blocks: &mut CodeBlocks,
 ) {
     let article = &a["articles"][index];
     let w = c.w.min(88);
@@ -30,7 +32,7 @@ pub(crate) fn article_page(
     y += 1;
     c.rule(0, y, w, "─", FAINT);
     y += 2;
-    y = markdown(c, article, images, mode, w, y);
+    y = markdown(c, article, images, mode, w, y, code_blocks);
     let related: Vec<_> = items(&a["articles"])
         .iter()
         .enumerate()

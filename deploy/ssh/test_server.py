@@ -111,8 +111,10 @@ class PublicSSHTests(unittest.IsolatedAsyncioTestCase):
         await self.stop_server()
         self.directory.cleanup()
 
-    async def connect(self, username="visitor"):
-        connection = await asyncssh.connect("::1", self.port, username=username, known_hosts=None, client_keys=[])
+    async def connect(self, username="visitor", **options):
+        connection = await asyncssh.connect(
+            "::1", self.port, username=username, known_hosts=None, client_keys=[], config=None, **options
+        )
         self.connections.append(connection)
         return connection
 
@@ -141,15 +143,33 @@ class PublicSSHTests(unittest.IsolatedAsyncioTestCase):
         await viewer.close()
         self.assertEqual(viewer.process.exit_status, 0)
 
-    async def test_commands_options_and_nonterminals_are_rejected(self):
-        connection = await self.connect()
-        for command in ("--motion", "$(id)", "/projects;touch /tmp/portfolio-should-not-exist", "/a b"):
+    async def test_route_text_is_literal_and_nonterminals_are_rejected(self):
+        for path in ("/projects.html", "/blog/Release notes", "--version", "/blog/café"):
+            viewer = await self.viewer(path)
+            self.assertIn(f"/{path.lstrip('/')} does not exist.", viewer.text().replace("▀", " "))
+            await viewer.close()
+            self.assertEqual(viewer.process.exit_status, 0)
+        for path in ("/about\n", "a" * 513):
+            connection = await self.connect()
             with self.assertRaises(asyncssh.Error):
-                await connection.create_process(command, term_type="xterm-256color")
+                await connection.create_process(path, term_type="xterm-256color")
         # A fresh transport because each transport is intentionally one-session-only.
         connection = await self.connect()
         with self.assertRaises(asyncssh.Error):
             await connection.create_process("/blog")
+
+    async def test_ssh_compression_negotiates_zlib_when_requested(self):
+        connection = await self.connect(compression_algs=["zlib@openssh.com", "none"])
+        self.assertEqual(connection.get_extra_info("recv_compression"), "zlib@openssh.com")
+        process = await connection.create_process(
+            "/projects", term_type="xterm-256color", term_size=(120, 40), encoding=None
+        )
+        viewer = Viewer(connection, process)
+        self.viewers.append(viewer)
+        await asyncio.wait_for(viewer.ready.wait(), 5)
+        self.assertIn("Lar Media Service", viewer.text())
+        await viewer.close()
+        self.assertEqual(process.exit_status, 0)
 
     async def test_sftp_and_forwarding_are_rejected(self):
         connection = await self.connect()

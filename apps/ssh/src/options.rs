@@ -41,7 +41,7 @@ pub(crate) struct Options {
     #[arg(long, value_enum, default_value = "auto", env = "PORTFOLIO_IMAGES")]
     pub images: ImageMode,
     /// Animate backgrounds (off by default over SSH).
-    #[arg(long, conflicts_with = "no_motion")]
+    #[arg(long)]
     pub motion: bool,
     #[arg(long)]
     pub no_motion: bool,

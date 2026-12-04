@@ -1,5 +1,6 @@
 use super::{
     canvas::Link,
+    code::CodeBlocks,
     images::Images,
     pages::{categories, contact_links},
     routes::{Route, numbered},
@@ -42,6 +43,7 @@ pub(crate) struct App {
     pub(crate) scroll: usize,
     pub(crate) max_scroll: usize,
     pub(crate) viewport: usize,
+    pub(crate) project_columns: usize,
     pub(crate) help: bool,
     pub(crate) image_mode: ImageMode,
     pub(crate) motion: bool,
@@ -52,12 +54,12 @@ pub(crate) struct App {
     pub(crate) links: Vec<Link>,
     pub(crate) ensure_selection: bool,
     pub(crate) images: Images,
+    pub(crate) code_blocks: CodeBlocks,
 }
 impl App {
     pub(crate) fn new(
-        assets: Value,
+        mut assets: Value,
         route: Route,
-        images: Images,
         motion: bool,
         image_mode: ImageMode,
     ) -> Self {
@@ -70,6 +72,7 @@ impl App {
         } else {
             0
         };
+        let images = Images::new(assets["images"].take());
         Self {
             content: assets,
             history: vec![route.clone()],
@@ -80,6 +83,7 @@ impl App {
             scroll: 0,
             max_scroll: 0,
             viewport: 1,
+            project_columns: 1,
             help: false,
             image_mode,
             motion,
@@ -90,6 +94,7 @@ impl App {
             links: vec![],
             ensure_selection: false,
             images,
+            code_blocks: CodeBlocks::default(),
         }
     }
     pub(crate) fn now(&self) -> f64 {
@@ -112,6 +117,7 @@ impl App {
         self.reset();
     }
     pub(crate) fn reset(&mut self) {
+        self.code_blocks.clear();
         self.focus = 0;
         self.selected = 0;
         self.scroll = 0;
@@ -270,7 +276,7 @@ impl App {
     }
     pub(crate) fn key(&mut self, k: KeyEvent) -> io::Result<bool> {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        if k.code == KeyCode::Char('q') || ctrl && k.code == KeyCode::Char('c') {
+        if (!ctrl && k.code == KeyCode::Char('q')) || (ctrl && k.code == KeyCode::Char('c')) {
             return Ok(true);
         }
         if self.help {
@@ -299,7 +305,11 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab => {
                 let reverse =
                     k.code == KeyCode::BackTab || k.modifiers.contains(KeyModifiers::SHIFT);
-                let n = (self.route.section() + if reverse { 5 } else { 1 }) % 6;
+                let n = match self.route.section() {
+                    Some(section) => (section + if reverse { 5 } else { 1 }) % 6,
+                    None if reverse => 4,
+                    None => 0,
+                };
                 self.navigate(numbered(n))
             }
             KeyCode::Esc | KeyCode::Backspace => self.back(),
@@ -336,8 +346,10 @@ impl App {
                 }
                 _ => {}
             },
-            KeyCode::Left | KeyCode::Char('h') | KeyCode::Char('[') => self.horizontal(-1),
-            KeyCode::Right | KeyCode::Char('l') | KeyCode::Char(']') => self.horizontal(1),
+            KeyCode::Left | KeyCode::Char('h') => self.horizontal(-1),
+            KeyCode::Right | KeyCode::Char('l') => self.horizontal(1),
+            KeyCode::Char('[') if matches!(self.route, Route::Blog(_)) => self.category_next(-1),
+            KeyCode::Char(']') if matches!(self.route, Route::Blog(_)) => self.category_next(1),
             KeyCode::Down | KeyCode::Char('j') => self.vertical(1),
             KeyCode::Up | KeyCode::Char('k') => self.vertical(-1),
             _ => {}
@@ -349,7 +361,7 @@ impl App {
             Route::Home => self.focus = (self.focus as isize + delta).rem_euclid(5) as usize,
             Route::Missing(_) => self.focus = (self.focus as isize + delta).rem_euclid(2) as usize,
             Route::Blog(_) => self.category_next(delta),
-            Route::Projects => self.vertical(delta),
+            Route::Projects if self.project_columns > 1 => self.vertical(delta),
             _ => {}
         }
     }

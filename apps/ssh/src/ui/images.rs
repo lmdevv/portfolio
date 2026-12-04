@@ -17,30 +17,53 @@ use ratatui_image::{
     protocol::Protocol,
 };
 use serde_json::Value;
-use std::collections::HashMap;
+use std::{cell::OnceCell, collections::HashMap};
 
 pub(crate) struct Images {
-    pub(crate) sources: HashMap<String, DynamicImage>,
+    sources: HashMap<String, Source>,
     pub(crate) picker: Picker,
     pub(crate) protocols: HashMap<String, Protocol>,
 }
+
+struct Source {
+    encoded: String,
+    decoded: OnceCell<Option<DynamicImage>>,
+}
+
 impl Images {
-    pub(crate) fn new(a: &Value, picker: Picker) -> Self {
-        let mut sources = HashMap::new();
-        if let Some(map) = a["images"].as_object() {
-            for (id, data) in map {
-                if let Ok(bytes) = STANDARD.decode(as_str(data))
-                    && let Ok(img) = image::load_from_memory(&bytes)
-                {
-                    sources.insert(id.clone(), img);
-                }
-            }
-        }
+    pub(crate) fn new(images: Value) -> Self {
+        let sources = match images {
+            Value::Object(images) => images
+                .into_iter()
+                .filter_map(|(id, value)| match value {
+                    Value::String(encoded) => Some((
+                        id,
+                        Source {
+                            encoded,
+                            decoded: OnceCell::new(),
+                        },
+                    )),
+                    _ => None,
+                })
+                .collect(),
+            _ => HashMap::new(),
+        };
         Self {
             sources,
-            picker,
+            picker: Picker::halfblocks(),
             protocols: HashMap::new(),
         }
+    }
+
+    pub(crate) fn get(&self, id: &str) -> Option<&DynamicImage> {
+        let source = self.sources.get(id)?;
+        source
+            .decoded
+            .get_or_init(|| {
+                let bytes = STANDARD.decode(&source.encoded).ok()?;
+                image::load_from_memory(&bytes).ok()
+            })
+            .as_ref()
     }
     pub(crate) fn picture(
         &self,
@@ -57,12 +80,12 @@ impl Images {
             usize::from(area.width),
             usize::from(area.height),
         );
-        let Some(img) = self.sources.get(id) else {
-            return alt_picture(c, x, y, w, alt);
-        };
         if mode == ImageMode::Alt {
             return alt_picture(c, x, y, w, alt);
         }
+        let Some(img) = self.get(id) else {
+            return alt_picture(c, x, y, w, alt);
+        };
         if w == 0 || h == 0 {
             return 0;
         }
@@ -184,7 +207,7 @@ impl Images {
         for p in pictures {
             let key = format!("{}:{}x{}:{}", p.id, p.rect.width, p.rect.height, p.cover);
             if !self.protocols.contains_key(&key)
-                && let Some(img) = self.sources.get(&p.id)
+                && let Some(img) = self.get(&p.id)
             {
                 let resize = if p.cover {
                     Resize::Crop(None)

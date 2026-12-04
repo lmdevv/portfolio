@@ -62,8 +62,9 @@ argument is supplied.
 
 Mouse clicks, hover, wheel scrolling and terminal resizing are supported. OSC 8 links
 are clickable in supporting terminals. Auto images negotiate Kitty/Sixel/iTerm2 support
-and fall back to Unicode blocks; ASCII and alt text work in simpler terminals. Native
-image protocols are terminal-dependent and may vary from OpenTUI's rendering.
+and fall back to Unicode blocks. Auto mode uses blocks under tmux by default. Set
+`OPENTUI_IMAGE_PROTOCOL=kitty|sixel|blocks` to override auto mode. ASCII and alt text work
+in simpler terminals. Native image rendering depends on the terminal.
 
 `PORTFOLIO_IMAGES` selects the initial image mode. `PORTFOLIO_MOTION=0|1` overrides the
 motion default; motion starts off when SSH environment markers are present. CLI flags

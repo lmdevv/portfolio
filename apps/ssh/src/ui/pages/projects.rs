@@ -4,8 +4,12 @@ use crate::ui::canvas::wrap;
 use crate::ui::theme::*;
 use serde_json::Value;
 
-pub(crate) fn project_page(c: &mut Canvas, a: &Value, selected: usize) -> Option<(usize, usize)> {
-    let cols = if c.w >= 110 { 2 } else { 1 };
+pub(crate) fn project_page(
+    c: &mut Canvas,
+    a: &Value,
+    selected: usize,
+    cols: usize,
+) -> Option<(usize, usize)> {
     let cardw = c.w.saturating_sub((cols - 1) * 2) / cols;
     let inner = cardw.saturating_sub(3).max(1);
     let mut y = 0;

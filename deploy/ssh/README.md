@@ -8,7 +8,7 @@ OIDC; no service account key or new repository secret is required.
 
 The public gateway binds IPv6 port 22 and accepts any SSH username without a password or
 individual SSH key. Every PTY launches the portfolio under systemd's fixed, unprivileged
-`portfolio` user. Commands are literal route arguments, never shell commands. File transfer,
+`portfolio` user. The gateway passes commands to the app as literal route text. File transfer,
 forwarding, environment changes and nonterminal sessions are rejected. Administrative SSH
 remains on private IPv4 through IAP.
 
