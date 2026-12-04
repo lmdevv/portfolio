@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@plugin '@tailwindcss/typography';
+@source not "../components/prose.astro";
 
 @theme inline {
   --font-sans: var(--font-geist);

@@ -8,6 +8,10 @@ import react from "@astrojs/react";
 export default defineConfig({
   site: "https://luismario.me",
 
+  build: {
+    inlineStylesheets: "always",
+  },
+
   prefetch: {
     prefetchAll: true,
     defaultStrategy: "viewport",

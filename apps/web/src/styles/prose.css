@@ -1,0 +1,4 @@
+@reference "./global.css";
+@import "tailwindcss/utilities" source(none);
+@source "../components/prose.astro";
+@plugin "@tailwindcss/typography";
