@@ -1,0 +1,80 @@
+---
+type Props = {
+	color1: string;
+	color2: string;
+	color3: string;
+	speed: number;
+	swirl: number;
+	swirlIterations: number;
+	shapeScale: number;
+};
+
+const { color1, color2, color3, speed, swirl, swirlIterations, shapeScale } = Astro.props;
+---
+
+<warp-background
+	class="block w-full h-full"
+	data-color1={color1}
+	data-color2={color2}
+	data-color3={color3}
+	data-speed={speed}
+	data-swirl={swirl}
+	data-swirl-iterations={swirlIterations}
+	data-shape-scale={shapeScale}
+>
+	<div class="w-full h-full"></div>
+</warp-background>
+
+<script>
+	import { getShaderColorFromString, PatternShapes, ShaderMount, warpFragmentShader } from "@paper-design/shaders";
+
+	const afterFirstPaint = (callback: () => void) => requestAnimationFrame(() => setTimeout(callback));
+	let webglSupported = true;
+
+	class WarpBackground extends HTMLElement {
+		mount: ShaderMount | undefined;
+
+		connectedCallback() {
+			if (this.mount) return;
+			afterFirstPaint(() => this.start());
+		}
+
+		start() {
+			if (this.mount || !this.isConnected || !webglSupported) return;
+			const { color1, color2, color3, speed, swirl, swirlIterations, shapeScale } = this.dataset;
+			const uniforms = {
+				u_scale: 1,
+				u_rotation: 0.5,
+				u_color1: getShaderColorFromString(color1),
+				u_color2: getShaderColorFromString(color2),
+				u_color3: getShaderColorFromString(color3),
+				u_proportion: 0.35,
+				u_softness: 1,
+				u_distortion: 0.25,
+				u_swirl: Number(swirl),
+				u_swirlIterations: Number(swirlIterations),
+				u_shapeScale: Number(shapeScale),
+				u_shape: PatternShapes.Checks,
+			};
+			try {
+				this.mount = new ShaderMount(this.querySelector("div")!, warpFragmentShader, uniforms, undefined, Number(speed));
+			} catch (error) {
+				if (!(error instanceof Error && error.message === "WebGL not supported")) throw error;
+				webglSupported = false;
+				this.querySelector("canvas")?.remove();
+			}
+		}
+
+		disconnectedCallback() {
+			// The client router moves persisted elements between documents, which disconnects and reconnects them.
+			queueMicrotask(() => {
+				if (this.isConnected) return;
+				this.mount?.dispose();
+				this.mount = undefined;
+				this.querySelector("canvas")?.remove();
+			});
+		}
+	}
+
+	customElements.define("warp-background", WarpBackground);
+</script>

@@ -1,9 +1,9 @@
 ---
 import H1 from "../components/h1.astro";
 import Link from "../components/link.astro";
-import Navigation from "../components/navigation";
+import Navigation from "../components/navigation.astro";
 import RootLayout from "../layouts/RootLayout.astro";
-import WarpBackground from "../components/warp-background";
+import WarpBackground from "../components/warp-background.astro";
 import AvailableForWork from "../components/available.astro";
 ---
 
@@ -19,7 +19,6 @@ import AvailableForWork from "../components/available.astro";
 					swirl={0.5}
 					swirlIterations={10}
 					shapeScale={0.3}
-					client:load
 				/>
 			</div>
 
@@ -36,7 +35,7 @@ import AvailableForWork from "../components/available.astro";
 							<Link href="/projects" variant="secondary" prefetch="load">View Projects</Link>
 						</div>
 
-						<Navigation client:load>
+						<Navigation>
 							<Link href="/experience" variant="secondary">Experience</Link>
 							<Link href="/blog" variant="secondary">Blog</Link>
 							<Link href="/about" variant="secondary">About</Link>

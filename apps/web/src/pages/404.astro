@@ -2,7 +2,7 @@
 import H1 from "../components/h1.astro";
 import Link from "../components/link.astro";
 import RootLayout from "../layouts/RootLayout.astro";
-import WarpBackground from "../components/warp-background";
+import WarpBackground from "../components/warp-background.astro";
 ---
 
 <RootLayout title="404 — Page Not Found" description="The page you are looking for does not exist.">
@@ -17,7 +17,6 @@ import WarpBackground from "../components/warp-background";
 					swirl={0.5}
 					swirlIterations={10}
 					shapeScale={0.3}
-					client:load
 				/>
 			</div>
 

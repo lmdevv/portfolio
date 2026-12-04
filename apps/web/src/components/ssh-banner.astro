@@ -1,0 +1,130 @@
+---
+import { IconCheck, IconCopy, IconTerminal2, IconX } from "@tabler/icons-react";
+
+type Props = { command: string };
+
+const { command } = Astro.props;
+---
+
+<div
+	role="status"
+	aria-live="polite"
+	data-ssh-banner
+	transition:persist="ssh-banner"
+	class="ssh-banner fixed z-40 top-4 inset-x-4 sm:top-8 sm:left-auto sm:right-8 sm:w-md overflow-hidden rounded-2xl border border-zinc-100/10 bg-zinc-900/70 backdrop-blur-md shadow-2xl"
+>
+	<div class="flex flex-col gap-3 p-4">
+		<div class="flex items-start justify-between gap-4">
+			<p class="flex items-center gap-2 text-zinc-300">
+				<IconTerminal2 size={20} className="shrink-0 text-zinc-100" aria-hidden="true" />
+				you can SSH into this site btw
+			</p>
+			<button
+				type="button"
+				aria-label="Dismiss"
+				data-ssh-dismiss
+				class="shrink-0 rounded-full p-1 text-zinc-400 hover:text-white hover:bg-zinc-100/20 cursor-pointer transition-colors"
+			>
+				<IconX size={16} aria-hidden="true" />
+			</button>
+		</div>
+
+		<div class="flex items-center justify-between gap-2 rounded-xl bg-zinc-950/80 pl-4 pr-1 py-1 font-mono text-sm">
+			<code class="select-all text-zinc-100 truncate">
+				<span class="text-zinc-500 select-none">$ </span>{command}
+			</code>
+			<button
+				type="button"
+				aria-label="Copy command"
+				data-ssh-copy={command}
+				class="ssh-copy shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-sans cursor-pointer transition-colors text-zinc-300 hover:text-white hover:bg-zinc-100/20"
+			>
+				<span data-copy-idle class="contents"><IconCopy size={16} aria-hidden="true" />Copy</span>
+				<span data-copy-done class="contents" hidden><IconCheck size={16} aria-hidden="true" />Copied</span>
+			</button>
+		</div>
+	</div>
+
+	<div class="ssh-countdown h-0.5 origin-left bg-zinc-100/40 animate-countdown"></div>
+</div>
+
+<style>
+	.ssh-banner {
+		transition:
+			opacity 0.4s ease-in-out,
+			filter 0.4s ease-in-out,
+			translate 0.4s ease-in-out,
+			visibility 0.4s;
+	}
+
+	.ssh-banner:not([data-visible]) {
+		visibility: hidden;
+		opacity: 0;
+		filter: blur(20px);
+		translate: 0 -16px;
+	}
+
+	.ssh-countdown {
+		animation-duration: 10s;
+	}
+
+	.ssh-banner:not([data-visible]) .ssh-countdown,
+	.ssh-banner:hover .ssh-countdown {
+		animation-play-state: paused;
+	}
+
+	.ssh-copy[data-copied] {
+		color: var(--color-zinc-900);
+		background-color: var(--color-zinc-100);
+	}
+</style>
+
+<script>
+	const SEEN_KEY = "ssh-banner-seen";
+	const SHOW_DELAY_MS = 1200;
+	const COPIED_MS = 2000;
+
+	const banner = () => document.querySelector<HTMLElement>("[data-ssh-banner]");
+
+	function hide() {
+		banner()?.removeAttribute("data-visible");
+	}
+
+	if (!sessionStorage.getItem(SEEN_KEY)) {
+		setTimeout(() => {
+			sessionStorage.setItem(SEEN_KEY, "1");
+			banner()?.setAttribute("data-visible", "");
+		}, SHOW_DELAY_MS);
+	}
+
+	document.addEventListener("animationend", (event) => {
+		if ((event.target as Element).matches(".ssh-countdown")) hide();
+	});
+
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function setCopied(button: HTMLElement, copied: boolean) {
+		button.toggleAttribute("data-copied", copied);
+		button.setAttribute("aria-label", copied ? "Copied" : "Copy command");
+		button.querySelector("[data-copy-idle]")!.toggleAttribute("hidden", copied);
+		button.querySelector("[data-copy-done]")!.toggleAttribute("hidden", !copied);
+	}
+
+	document.addEventListener("click", (event) => {
+		const target = event.target as Element;
+		if (target.closest("[data-ssh-dismiss]")) {
+			hide();
+			return;
+		}
+		const button = target.closest<HTMLElement>("[data-ssh-copy]");
+		if (!button) return;
+		navigator.clipboard.writeText(button.dataset.sshCopy!).then(
+			() => {
+				setCopied(button, true);
+				clearTimeout(copiedTimer);
+				copiedTimer = setTimeout(() => setCopied(button, false), COPIED_MS);
+			},
+			() => {},
+		);
+	});
+</script>
