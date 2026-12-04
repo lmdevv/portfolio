@@ -19,15 +19,14 @@ export default defineConfig({
 
   integrations: [react()],
 
-  experimental: {
-    fonts: [
-      {
-        provider: fontProviders.google(),
-        name: "Geist",
-        cssVariable: "--font-geist",
-        fallbacks: ["Inter", "sans-serif"],
-        display: "optional",
-      },
-    ],
-  },
+  fonts: [
+    {
+      provider: fontProviders.google(),
+      name: "Geist",
+      cssVariable: "--font-geist",
+      weights: ["100 900"],
+      fallbacks: ["Inter", "sans-serif"],
+      display: "optional",
+    },
+  ],
 });

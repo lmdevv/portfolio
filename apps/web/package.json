@@ -11,24 +11,24 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/react": "^4.2.5",
+    "@astrojs/react": "^7.1.9",
     "@paper-design/shaders-react": "^0.0.29",
     "@portfolio/content": "workspace:*",
     "@tabler/icons-react": "^3.44.0",
-    "@tailwindcss/vite": "^4.1.4",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "astro": "^5.7.5",
-    "astro-loading-indicator": "^0.7.0",
+    "astro": "^7.4.14",
+    "astro-loading-indicator": "^0.9.0",
     "clsx": "^2.1.1",
     "motion": "^12.9.2",
     "react": "catalog:",
     "react-dom": "catalog:",
     "sharp": "^0.34.1",
-    "tailwindcss": "^4.1.4"
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
+    "@astrojs/check": "^0.9.12",
     "@emnapi/runtime": "^1.11.3",
     "@tailwindcss/typography": "^0.5.16",
     "typescript": "catalog:"
