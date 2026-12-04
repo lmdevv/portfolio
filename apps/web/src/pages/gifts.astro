@@ -1,0 +1,69 @@
+---
+import H1 from "../components/h1.astro";
+import InfoLayout from "../layouts/InfoLayout.astro";
+import { IconArrowUpRight } from "@tabler/icons-react";
+
+type Gift = { name: string; detail: string; price: number; asin: string };
+
+const gifts: Gift[] = [
+     {
+          name: "Western Digital 8TB WD Red Plus NAS Internal Hard Drive",
+          detail: '3.5" NAS HDD, 8TB (WD80EFPX)',
+          price: 354.99,
+          asin: "B0CMQ6SK7W",
+     },
+     {
+          name: "Seagate 8TB BarraCuda Internal Hard Drive",
+          detail: '3.5" SATA 6Gb/s, 8TB (ST8000DM004)',
+          price: 279.99,
+          asin: "B07H289S7C",
+     },
+     {
+          name: "OWC 128GB (4x32GB) DDR4 3200MHz ECC UDIMM",
+          detail: "128GB kit, 4 × 32GB ECC",
+          price: 1146.2,
+          asin: "B0CBT183N2",
+     },
+     {
+          name: "CORSAIR Vengeance LPX DDR4 RAM 32GB (2x16GB)",
+          detail: "32GB kit, 2 × 16GB",
+          price: 219,
+          asin: "B07RW6Z692",
+     },
+];
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+---
+
+<InfoLayout title="Gift ideas" description="A few things I'd love, for family." noindex>
+     <div class="p-4 sm:pt-8 sm:px-12 pb-20 min-h-dvh">
+          <H1> Gift ideas </H1>
+
+          <p class="mt-4 sm:mt-8 max-w-prose text-zinc-400 text-balance">
+               Thank you for thinking of me. Anything on this list is appreciated. Each link opens on Amazon, and prices are approximate.
+          </p>
+
+          <ul class="mt-8 sm:mt-12 grid grid-cols-1 lg:grid-cols-2 gap-8">
+               {gifts.map((gift) => (
+                    <li>
+                         <a
+                              href={`https://www.amazon.com/dp/${gift.asin}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="group flex h-full flex-col p-4 rounded-lg border border-zinc-800 hover:border-zinc-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-300"
+                         >
+                              <h2 class="text-lg text-zinc-100 font-medium group-hover:text-white">{gift.name}</h2>
+                              <p class="mt-2 text-sm text-zinc-400">{gift.detail}</p>
+                              <div class="mt-auto pt-4 flex items-center justify-between gap-4">
+                                   <span class="text-zinc-100 tabular-nums">~{usd.format(gift.price)}</span>
+                                   <span class="flex items-center gap-1 text-sm text-zinc-500 transition-colors group-hover:text-zinc-300">
+                                        View on Amazon
+                                        <IconArrowUpRight size={16} stroke={1.8} aria-hidden="true" />
+                                   </span>
+                              </div>
+                         </a>
+                    </li>
+               ))}
+          </ul>
+     </div>
+</InfoLayout>
